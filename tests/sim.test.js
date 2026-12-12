@@ -116,6 +116,7 @@ test('hp 0 gives round to other player and enters roundEnd', () => {
   step(s, idle(), 1 / 60);
   assert.deepEqual(s.score, [1, 0]);
   assert.equal(s.phase, 'roundEnd');
+  assert.equal(s.lastRoundWinner, 0);
 });
 
 test('new round clears bullets and resets hp/positions', () => {

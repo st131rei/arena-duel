@@ -40,6 +40,7 @@ export function createState() {
     phase: 'playing',
     timer: 0,
     winner: null,
+    lastRoundWinner: null,
     tick: 0,
   };
 }
@@ -168,6 +169,7 @@ function checkRoundEnd(state) {
   if (loser < 0) return;
   const w = 1 - loser;
   state.score[w] += 1;
+  state.lastRoundWinner = w;
   state.bullets = [];
   if (state.score[w] >= CONFIG.WIN_ROUNDS) {
     state.phase = 'matchEnd';
