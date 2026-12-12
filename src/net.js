@@ -5,6 +5,8 @@ export const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PREFIX = 'arena-duel-';
 const PING_MS = 1000;
 const TIMEOUT_MS = 6000;
+const PENDING_MS = 15000;
+const JOIN_TIMEOUT_MS = 15000;
 
 export function makeCode(rand = Math.random) {
   let s = '';
@@ -66,9 +68,28 @@ export function host(code, handlers) {
     let conn = null;
     peer.on('open', () => handlers.onReady && handlers.onReady());
     peer.on('connection', c => {
-      if (conn) { c.on('open', () => c.close()); return; } // room is full
+      if (conn) { // room is full: tell the joiner, then hang up
+        c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); });
+        return;
+      }
       conn = c;
-      c.on('open', () => resolve(wrap(peer, c, handlers)));
+      let opened = false;
+      // A guest whose connection never opens (e.g. ICE failure) must not lock the room.
+      const drop = () => {
+        if (opened || conn !== c) return;
+        clearTimeout(pending);
+        conn = null;
+        try { c.close(); } catch {}
+      };
+      const pending = setTimeout(drop, PENDING_MS);
+      c.on('close', drop);
+      c.on('error', drop);
+      c.on('open', () => {
+        opened = true;
+        clearTimeout(pending);
+        c.send({ t: 'hello' });
+        resolve(wrap(peer, c, handlers));
+      });
     });
     peer.on('error', err => {
       const kind = errorKind(err);
@@ -82,12 +103,22 @@ export function join(code, handlers) {
   return new Promise((resolve, reject) => {
     const peer = new Peer();
     let done = false;
-    const fail = kind => { if (done) return; done = true; peer.destroy(); reject(kind); };
+    const fail = kind => { if (done) return; done = true; clearTimeout(timer); peer.destroy(); reject(kind); };
     peer.on('open', () => {
       const c = peer.connect(peerId(code), { serialization: 'json' });
-      c.on('open', () => { done = true; resolve(wrap(peer, c, handlers)); });
+      // Wait for the host's first word: 'hello' = seated, 'full' = room taken.
+      const first = msg => {
+        if (!msg || msg.t === 'ping') return;
+        c.off('data', first);
+        if (msg.t === 'full') { try { c.close(); } catch {} fail('full'); return; }
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(wrap(peer, c, handlers));
+      };
+      c.on('data', first);
     });
     peer.on('error', err => fail(errorKind(err)));
-    setTimeout(() => fail('timeout'), 15000);
+    const timer = setTimeout(() => fail('timeout'), JOIN_TIMEOUT_MS);
   });
 }

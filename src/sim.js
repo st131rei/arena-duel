@@ -104,7 +104,10 @@ function moveDir(inp) {
 
 function updatePlayer(p, inp, dt, idx, state) {
   const C = CONFIG;
-  p.aim = inp.aim;
+  // Prefer the raw mouse point so aim is computed from the authoritative position.
+  p.aim = typeof inp.ax === 'number' && typeof inp.ay === 'number'
+    ? Math.atan2(inp.ay - p.y, inp.ax - p.x)
+    : inp.aim;
   p.fireCd = Math.max(0, p.fireCd - dt);
   p.dashCd = Math.max(0, p.dashCd - dt);
   const m = moveDir(inp);

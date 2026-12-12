@@ -154,3 +154,15 @@ test('resetMatch restores score 0-0 and playing', () => {
   assert.equal(s.phase, 'playing');
   assert.equal(s.winner, null);
 });
+
+test('aim point (ax, ay) overrides aim angle using authoritative position', () => {
+  const s = createState();
+  s.players[1].x = 500; s.players[1].y = 100;
+  const inp = idle();
+  inp[1].aim = 0;           // stale angle from the guest
+  inp[1].ax = 500; inp[1].ay = 300; // mouse straight below the true position
+  inp[1].fire = true;
+  step(s, inp, 1 / 60);
+  assert.ok(Math.abs(s.players[1].aim - Math.PI / 2) < 1e-9);
+  assert.ok(Math.abs(s.bullets[0].vx) < 1e-6);
+});

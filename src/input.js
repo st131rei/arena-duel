@@ -34,6 +34,8 @@ export function createInput(canvas) {
         fire: mouse.down,
         dash,
         aim: Math.atan2(mouse.y - player.y, mouse.x - player.x),
+        ax: mouse.x,
+        ay: mouse.y,
       };
     },
   };
